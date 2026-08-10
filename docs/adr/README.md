@@ -16,6 +16,7 @@
 | [0007](0007-audit-log-strategy.md) | Audit log: security+admin events, service-emit, append-only | Accepted |
 | [0008](0008-redis-throttle-and-blocklist.md) | Redis distributed throttle + token blocklist (per-jti + user-epoch, fail-open) | Accepted |
 | [0009](0009-refresh-token-binding.md) | Refresh token binding: device strict + IP soft (family-level, grandfathered) | Accepted |
+| [0010](0010-object-level-authorization.md) | Object-level authorization: pluggable resolver, ownership, global-bypass composition | Accepted |
 
 ## Phase 1 Scope
 

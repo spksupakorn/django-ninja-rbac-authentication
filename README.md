@@ -72,6 +72,7 @@ docker compose down
 | POST | `/api/v1/auth/logout` | revoke access token ปัจจุบันและ refresh token ที่ส่งมา |
 | POST | `/api/v1/auth/logout-all` | revoke ทุก access/refresh token ของ user ปัจจุบัน |
 | GET | `/api/v1/auth/me` | ดู claims จาก access token |
+| GET/PATCH | `/api/v1/users/{id}` | ดูหรือแก้ user ตาม global/self permission |
 | CRUD | `/api/v1/admin/users` | จัดการ user (ต้องมี permission) |
 | POST | `/api/v1/admin/users/{id}/roles` | assign role (ต้องมี `role.assign`) |
 | GET | `/api/v1/admin/roles`, `/api/v1/admin/permissions` | ดู RBAC catalog (ต้องมี permission) |
@@ -111,6 +112,16 @@ feature นี้ (`device_hash` เป็น `null`) จะยัง refresh �
 
 role `admin` ที่ seed จาก migration ได้ permission catalog ทั้งหมด ส่วน role เริ่มต้น `user`
 ไม่มี collection-level admin permission โดยตั้งใจ จึงเข้าถึง `/api/v1/admin/*` ไม่ได้จนกว่าจะได้รับสิทธิ์เพิ่ม
+
+## Object-level permissions
+
+`user.read` และ `user.update` เป็น global permission: ผู้ถือสิทธิ์นี้ (เช่น `admin`) จัดการ user ได้ทุก
+record. Role `user` ได้ `user.read.self` และ `user.update.self` แทน จึงเรียก
+`/api/v1/users/{id}` ได้เฉพาะ record ของตนเอง. เส้นทาง self-service แก้ได้เฉพาะ email และ password;
+`is_active` ยังคงเป็น admin-only เพื่อป้องกัน privilege escalation.
+
+Glossary: **object-level-perm** คือ capability ที่ต้องตรวจ object เป้าหมายร่วมด้วย; **ownership-resolver**
+คือตัวตรวจว่า subject เป็นเจ้าของ object นั้นหรือไม่. Global permission จะ bypass resolver เสมอ.
 
 ## Audit log
 

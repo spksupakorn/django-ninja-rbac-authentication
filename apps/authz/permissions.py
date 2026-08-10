@@ -11,7 +11,9 @@ class PermissionCode(StrEnum):
 
     USER_CREATE = "user.create"
     USER_READ = "user.read"
+    USER_READ_SELF = "user.read.self"
     USER_UPDATE = "user.update"
+    USER_UPDATE_SELF = "user.update.self"
     USER_DELETE = "user.delete"
     ROLE_ASSIGN = "role.assign"
     ROLE_READ = "role.read"
@@ -29,5 +31,8 @@ class RoleName(StrEnum):
 PERMISSION_CATALOG: Final = tuple(permission.value for permission in PermissionCode)
 DEFAULT_ROLE_PERMISSIONS: Final = {
     RoleName.ADMIN.value: PERMISSION_CATALOG,
-    RoleName.USER.value: (),
+    RoleName.USER.value: (
+        PermissionCode.USER_READ_SELF.value,
+        PermissionCode.USER_UPDATE_SELF.value,
+    ),
 }

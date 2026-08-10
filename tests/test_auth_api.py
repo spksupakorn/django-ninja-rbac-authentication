@@ -56,7 +56,7 @@ def test_auth_api_register_login_refresh_logout_and_me() -> None:
     assert me.status_code == 200
     assert me.json()["data"]["email"] == "user@example.com"
     assert me.json()["data"]["roles"] == ["user"]
-    assert me.json()["data"]["permissions"] == []
+    assert me.json()["data"]["permissions"] == ["user.read.self", "user.update.self"]
 
     refreshed = _json_post(
         client,
@@ -128,6 +128,66 @@ def test_admin_api_enforces_claim_permissions_and_manages_users() -> None:
     denied = client.get("/api/v1/admin/users", HTTP_AUTHORIZATION=f"Bearer {user_token}")
     assert denied.status_code == 403
     assert denied.json()["message"] == "Access denied."
+
+
+@pytest.mark.django_db(transaction=True)
+def test_object_level_user_endpoints_enforce_ownership_and_field_guards() -> None:
+    Role.objects.get_or_create(name="user")
+    client = Client()
+    admin_headers = {
+        "HTTP_AUTHORIZATION": "Bearer "
+        + encode_access_token(subject=1, roles={"admin"}, permissions=PERMISSION_CATALOG)
+    }
+    owner = _json_post(
+        client,
+        "/api/v1/admin/users",
+        {"email": "owner@example.com", "password": "password123"},
+        **admin_headers,
+    ).json()["data"]
+    other = _json_post(
+        client,
+        "/api/v1/admin/users",
+        {"email": "other@example.com", "password": "password123"},
+        **admin_headers,
+    ).json()["data"]
+    self_headers = {
+        "HTTP_AUTHORIZATION": "Bearer "
+        + encode_access_token(
+            subject=owner["id"],
+            roles={"user"},
+            permissions={"user.read.self", "user.update.self"},
+        )
+    }
+
+    assert client.get(f"/api/v1/users/{other['id']}", **admin_headers).status_code == 200
+    assert client.patch(
+        f"/api/v1/users/{other['id']}",
+        data=json.dumps({"email": "admin-updated@example.com"}),
+        content_type="application/json",
+        **admin_headers,
+    ).status_code == 200
+    assert client.get(f"/api/v1/users/{owner['id']}", **self_headers).status_code == 200
+    assert client.patch(
+        f"/api/v1/users/{owner['id']}",
+        data=json.dumps({"email": "self-updated@example.com", "password": "new-password123"}),
+        content_type="application/json",
+        **self_headers,
+    ).status_code == 200
+    assert client.get(f"/api/v1/users/{other['id']}", **self_headers).status_code == 404
+    assert client.patch(
+        f"/api/v1/users/{other['id']}",
+        data=json.dumps({"email": "blocked@example.com"}),
+        content_type="application/json",
+        **self_headers,
+    ).status_code == 404
+    assert client.patch(
+        f"/api/v1/users/{owner['id']}",
+        data=json.dumps({"is_active": False}),
+        content_type="application/json",
+        **self_headers,
+    ).status_code == 403
+    assert client.get(f"/api/v1/users/{other['id'] + 999_999}", **self_headers).status_code == 404
+    assert client.get(f"/api/v1/users/{owner['id']}").status_code == 401
 
 
 @pytest.mark.django_db(transaction=True)
@@ -365,6 +425,15 @@ def test_auth_api_envelopes_unauthorized_and_validation_errors() -> None:
     assert unauthorized.json()["message"] == "Authentication failed."
     assert invalid_request.status_code == 422
     assert invalid_request.json()["message"] == "Invalid request."
+
+
+def test_openapi_documents_object_level_user_endpoints() -> None:
+    schema = Client().get("/api/openapi.json").json()
+
+    path_item = schema["paths"]["/api/v1/users/{user_id}"]
+    assert set(path_item) == {"get", "patch"}
+    assert path_item["get"]["tags"] == ["users"]
+    assert path_item["patch"]["tags"] == ["users"]
 
 
 @pytest.mark.django_db(transaction=True)
