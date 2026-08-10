@@ -84,6 +84,7 @@ source = [
     "apps.accounts.services",
     "apps.authz.services",
     "apps.authz.security",
+    "apps.authz.authorization",
     "apps.audit.services",
     "apps.common.db",
 ]
